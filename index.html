@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Gear drop</title>
+<meta name="claude:search" content="Gear drop, a one-tap physics game with 30 levels. Tap once inside the first turning gear to place a pink ball, then watch it bounce through the gap in every ring down the chain. Five bounces per circle or the ball bursts, and the first position decides the whole run. Each level adds one more circle. Dark meshed gears, glossy blue and orange rings. Also like: bouncing ball escape, ring escape, chain reaction, hypercasual arcade game.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira:wght@500;700&display=swap">
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#33355a;color:#fff;
+  font:500 17px/1.35 Saira,system-ui,sans-serif;
+  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;overscroll-behavior:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block;-webkit-tap-highlight-color:transparent}
+#top{position:fixed;inset:0 0 auto;padding:10px 12px 26px;pointer-events:none;
+  display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;text-align:center;
+  background:linear-gradient(#0b0d18d9,#0b0d1800)}
+h1{margin:0;font-size:28px;line-height:1.1;font-weight:700}
+#top button{pointer-events:auto;width:44px;height:44px;border:0;border-radius:50%;background:#ffffff1c;color:#fff;padding:0;
+  display:grid;place-items:center;cursor:pointer;transition:opacity .2s;touch-action:manipulation}
+#top button[hidden]{display:grid;visibility:hidden}
+#top button:focus-visible{outline:3px solid #ff8fc4;outline-offset:2px}
+#top svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+#pips{grid-column:1/-1;display:flex;justify-content:center;gap:3px;margin-top:8px;height:10px;align-items:center}
+#pips i{flex:0 1 9px;max-width:9px;min-width:3px;aspect-ratio:1;border-radius:50%;border:1.5px solid #ffffff70;transition:background .25s,transform .25s}
+#pips i.on{background:#fff;border-color:#fff}
+#pips i.now{border-color:#ff8fc4;background:#ff8fc4;transform:scale(1.25)}
+</style>
+</head>
+<body>
+<canvas id="c" tabindex="0" role="application" aria-label="Gear drop. Tap in the first gear to place the ball, or move it with the arrow keys and press Space."></canvas>
+<header id="top">
+  <button id="prev" aria-label="Previous level" hidden><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+  <h1 id="lvl">Level 1</h1>
+  <button id="next" aria-label="Next level" hidden><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+  <div id="pips" aria-hidden="true"></div>
+</header>
+
+<script>
+{
+//SIM-START  Physics. The ring's centreline radius is 1, y points down, time is in seconds.
+const LEVELS = 30;
+const TAU = Math.PI*2;
+const TUBE = .115;      // ring thickness
+const BALL = .08;       // ball radius
+const BEAD = .19;       // bead radius
+const SPEED = 3.25;     // the ball never speeds up or slows down (measured from the video)
+const SPIN = .785;      // gear speed, radians a second (the video's gears turn 45 degrees a second)
+const GAP = [.55, .45, .36];     // half the width of a wide, medium and narrow gap, in radians. Gaps never change size
+const HITS = 5;         // bounces allowed in each circle; the next touch bursts the ball
+const PITCH = 2.17;     // distance between gear centres
+const SQUARE = .35;     // bounces are a true mirror; this only stops the ball sliding along the wall
+const TEETH = 60;
+const DROPR = .72;      // a tap lands at most this far from the centre
+
+const hyp = (x, y) => Math.sqrt(x*x + y*y);
+const norm = a => ((a % TAU) + TAU) % TAU;
+const newRing = (slit, h) => ({slit, h, beads:[], left:HITS, flashA:0, flash:0, grow:0, dead:0, last:-1});
+
+// One step of the ball inside a ring. rot is the gear's angle. Returns 'hit', 'out' or ''.
+function stepBall(b, r, rot, t, dt){
+  b.x += b.vx*dt; b.y += b.vy*dt;
+  const d = hyp(b.x, b.y) || 1e-6;
+  if (d < .7) return '';                                      // mid-circle, nothing to touch
+  if (d > 1 + TUBE/2 + BALL*.4) return 'out';
+  const span = TAU - 2*r.h, start = r.slit + r.h + rot;
+  let nx = 0, ny = 0, deep = 0, bead = null;
+  const circle = (cx, cy, rad, who) => {
+    const dx = b.x-cx, dy = b.y-cy, q = hyp(dx,dy) || 1e-6, p = rad + BALL - q;
+    if (p > deep){ deep = p; nx = dx/q; ny = dy/q; bead = who; }
+  };
+  for (const k of r.beads){ const a = start + k.u*span; circle(Math.cos(a), Math.sin(a), BEAD*k.grow, k); }
+  const local = norm(Math.atan2(b.y,b.x) - start);
+  if (local < span){
+    const p = d < 1 ? d - (1 - TUBE/2 - BALL) : (1 + TUBE/2 + BALL) - d, s = d < 1 ? -1 : 1;
+    if (p > deep){ deep = p; nx = s*b.x/d; ny = s*b.y/d; bead = null; }
+  } else {
+    circle(Math.cos(start), Math.sin(start), TUBE/2, null);
+    circle(Math.cos(start+span), Math.sin(start+span), TUBE/2, null);
+  }
+  if (!deep) return '';
+  b.x += nx*deep; b.y += ny*deep;
+  const vn = b.vx*nx + b.vy*ny;
+  if (vn >= 0) return '';
+  let rx = b.vx - 2*vn*nx, ry = b.vy - 2*vn*ny;
+  const m = hyp(rx,ry) || 1; rx /= m; ry /= m;
+  let n = rx*nx + ry*ny, tx = -ny, ty = nx, q = rx*tx + ry*ty;
+  if (n < SQUARE){ n = SQUARE; q = (q < 0 ? -1 : 1) * Math.sqrt(1 - n*n); }
+  b.vx = (nx*n + tx*q)*SPEED; b.vy = (ny*n + ty*q)*SPEED;
+  if (t - r.last < .11) return '';
+  r.last = t; r.left--;
+  r.flash = 1; r.flashA = Math.atan2(b.y,b.x) - rot;
+  if (bead) bead.lit = 1;
+  else {
+    const u = Math.min(span-.26, Math.max(.26, local < span ? local : local > span + r.h ? 0 : span))/span;   // clear of the gap's edges
+    const near = r.beads.find(k => Math.abs(k.u-u)*span < BEAD*1.7);
+    if (near) near.lit = 1; else r.beads.push({u, grow:.05, vel:0, lit:1});
+  }
+  return 'hit';
+}
+function stepBeads(r, dt){
+  for (const k of r.beads){
+    k.vel += ((1-k.grow)*260 - k.vel*17)*dt; k.grow = Math.max(.05, k.grow + k.vel*dt);
+    k.lit = Math.max(0, k.lit - dt*1.1);
+  }
+  r.flash = Math.max(0, r.flash - dt*2.6);
+}
+// The ball leaves in whatever direction it was going: pick the neighbouring gear that lies ahead.
+function nextCell(b){
+  let pick = null, top = -9;
+  for (let gx=-1;gx<=1;gx++) for (let gy=-1;gy<=1;gy++) if (gx || gy){
+    const dx = gx*PITCH-b.x, dy = gy*PITCH-b.y, q = hyp(dx,dy), s = (dx*b.vx + dy*b.vy)/q/SPEED - q*.06;
+    if (s > top){ top = s; pick = [gx,gy]; }
+  }
+  return pick;
+}
+// Between circles: same speed, with a slight turn towards the next gear at (X, Y). True once inside it.
+function stepFly(b, X, Y, dt){
+  const dx = X-b.x, dy = Y-b.y, now = Math.atan2(b.vy,b.vx);
+  let off = Math.atan2(dy,dx) - now; off = Math.atan2(Math.sin(off), Math.cos(off));
+  const miss = Math.abs(Math.sin(off))*hyp(dx,dy), k = (miss > .5 ? 4.5 : 1.5)*dt;    // turn harder only if it would miss the gear
+  const a = now + Math.max(-k, Math.min(k, off));
+  b.vx = Math.cos(a)*SPEED; b.vy = Math.sin(a)*SPEED;
+  b.x += b.vx*dt; b.y += b.vy*dt;
+  return hyp(b.x-X, b.y-Y) < .8;
+}
+const clampDrop = (x,y) => { const q = hyp(x,y), k = q > DROPR ? DROPR/q : 1; return {x:x*k, y:y*k, vx:0, vy:SPEED}; };
+
+// The machine. The first tap decides everything: the same spot in the same level always plays out the same way.
+// w.gaps[i] is circle i's gap: where it sits when the ball arrives, as an angle from the side the ball came in by, and its half width.
+// Every gap has been turning with its gear since the tap (w.spun), so when the ball arrives matters as much as how.
+const newWorld = () => ({ang:[0, Math.PI/TEETH], turn:0, spun:0, dir:1, t:0, gaps:[], at:0, home:[0,0], here:[0,0], dest:null, ring:null, ball:null});
+const parity = c => (c[0]+c[1]) & 1;                         // neighbouring gears mesh and turn opposite ways
+const rotOf = (w, c) => w.ang[parity(c)];
+function spinGears(w, want, dt){
+  w.turn += (want - w.turn)*Math.min(1, dt*9);
+  const a = SPIN*w.turn*dt, h = parity(w.home);
+  w.spun += a; w.ang[h] += w.dir*a; w.ang[1-h] -= w.dir*a;
+}
+function openRing(w, from){
+  const way = parity(w.here) === parity(w.home) ? w.dir : -w.dir;
+  w.ring = newRing(norm(from + (w.gaps[w.at][0] + w.spun)*way - rotOf(w, w.here)), w.gaps[w.at][1]); w.ring.cell = w.here;
+}
+// One step of a run. Returns 'hit', 'burst', 'out' (left a circle), 'in' (joined the next) or ''.
+function stepRun(w, dt){
+  const b = w.ball;
+  w.t += dt; spinGears(w, 1, dt); stepBeads(w.ring, dt);
+  if (w.dest){
+    const dx = (w.dest[0]-w.here[0])*PITCH, dy = (w.dest[1]-w.here[1])*PITCH;
+    if (!stepFly(b, dx, dy, dt)) return '';
+    b.x -= dx; b.y -= dy; w.here = w.dest; w.dest = null; w.at++;
+    openRing(w, Math.atan2(b.y, b.x)); return 'in';
+  }
+  const e = stepBall(b, w.ring, rotOf(w, w.here), w.t, dt);
+  if (e === 'out'){ const [x,y] = nextCell(b); w.dest = [w.here[0]+x, w.here[1]+y]; }
+  return e === 'hit' && w.ring.left < 0 ? 'burst' : e;
+}
+//SIM-END
+
+const $ = id => document.getElementById(id);
+const cv = $('c'), cx = cv.getContext('2d');
+const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
+const mix = (a,b,k) => a + (b-a)*k;
+
+// ---------- colours: two rings alternate, and the pair changes every five levels ----------
+const INK = {
+  blue:  {dark:'#123a86', base:'#2f7fe6', light:'#8fd0ff', lit:'#6df3ff', deep:'#1550b4'},
+  orange:{dark:'#7d3a06', base:'#e8871f', light:'#ffd08a', lit:'#ffe75c', deep:'#b85a08'},
+  teal:  {dark:'#06504f', base:'#14b3a6', light:'#9ff5e6', lit:'#8dffe0', deep:'#077c78'},
+  coral: {dark:'#7c1d1c', base:'#f0584a', light:'#ffc0ad', lit:'#ffb27a', deep:'#b42f2c'},
+  violet:{dark:'#3a1f8c', base:'#8259f0', light:'#d2c2ff', lit:'#c9b0ff', deep:'#5533bd'},
+  lime:  {dark:'#3f5a06', base:'#93c41f', light:'#e4f79a', lit:'#eaff6b', deep:'#628a0c'},
+  red:   {dark:'#7a0f2b', base:'#e5344f', light:'#ffb3bd', lit:'#ff9d8a', deep:'#a91a3a'},
+  sky:   {dark:'#0b4f74', base:'#2aa9de', light:'#b0e9ff', lit:'#a4f6ff', deep:'#1277a8'},
+  gold:  {dark:'#6b4a02', base:'#e0ac12', light:'#ffeb9c', lit:'#fff27a', deep:'#a87b06'},
+  white: {dark:'#4b5370', base:'#b9c4de', light:'#ffffff', lit:'#ffffff', deep:'#7f8bab'}
+};
+const PAIRS = [['blue','orange'],['teal','coral'],['violet','lime'],['red','sky'],['gold','violet'],['white','orange']];
+const inkOf = (level, i) => INK[PAIRS[Math.floor((level-1)/5) % PAIRS.length][i%2]];
+
+// ---------- size and sprites ----------
+let W=0, H=0, S=1, dpr=1, midY=0, art={};
+const OUT = 1.105, ROOT = 1.035;
+function sheet(size, draw){
+  const c = document.createElement('canvas'); c.width = c.height = Math.ceil(size*dpr);
+  const g = c.getContext('2d'); g.scale(dpr,dpr); g.translate(size/2,size/2); draw(g); return {c, size};
+}
+const stamp = (g,s,x,y,k=1) => { const z = s.size*k; g.drawImage(s.c, x-z/2, y-z/2, z, z); };
+function toothPath(g){
+  g.beginPath();
+  for (let i=0;i<TEETH;i++){
+    const a = i*TAU/TEETH, w = TAU/TEETH;
+    for (const [o,q] of [[-.30,ROOT],[-.19,OUT],[.19,OUT],[.30,ROOT]]) g.lineTo(Math.cos(a+o*w)*q*S, Math.sin(a+o*w)*q*S);
+  }
+  g.closePath();
+}
+function ballSprite(rad, lo, base, hi, glow){
+  return sheet(rad*(glow?4.4:2.3), g => {
+    if (glow){
+      const q = g.createRadialGradient(0,0,rad*.7,0,0,rad*2.15); q.addColorStop(0, glow+'78'); q.addColorStop(1, glow+'00');
+      g.fillStyle = q; g.fillRect(-rad*2.2,-rad*2.2,rad*4.4,rad*4.4);
+    }
+    const q = g.createRadialGradient(-rad*.3,-rad*.4,rad*.05,0,0,rad);
+    q.addColorStop(0,hi); q.addColorStop(.42,base); q.addColorStop(.86,lo); q.addColorStop(1,base);
+    g.fillStyle = q; g.beginPath(); g.arc(0,0,rad,0,TAU); g.fill();
+    g.strokeStyle = '#ffffffb0'; g.lineWidth = rad*.09; g.lineCap = 'round';
+    g.beginPath(); g.arc(0,0,rad*.62,Math.PI*1.06,Math.PI*1.36); g.stroke();
+  });
+}
+function resize(){
+  W = innerWidth; H = innerHeight; dpr = Math.min(devicePixelRatio||1, 2.5);
+  cv.width = Math.round(W*dpr); cv.height = Math.round(H*dpr);
+  S = Math.min(W*.425, H*.285); midY = H*.52;
+  art = {};
+  art.teeth = sheet(S*2.3, g => { toothPath(g); g.fillStyle = '#0b0d18'; g.fill(); g.strokeStyle = '#262a44'; g.lineWidth = Math.max(1,S*.008); g.stroke(); });
+  art.shadow = sheet(S*3, g => { const q = g.createRadialGradient(0,0,S*.95,0,0,S*1.42); q.addColorStop(0,'#05061099'); q.addColorStop(1,'#05061000'); g.fillStyle = q; g.fillRect(-S*1.5,-S*1.5,S*3,S*3); });
+  art.face = sheet(S*2.1, g => {
+    g.beginPath(); g.arc(0,0,S*1.02,0,TAU); g.clip(); g.fillStyle = '#0a0c17'; g.fill();
+    if (g.createConicGradient){
+      const q = g.createConicGradient(0,0,0);
+      [[0,0],[.09,.075],[.17,0],[.33,.03],[.42,0],[.56,.09],[.66,0],[.83,.035],[.92,0],[1,0]].forEach(([p,a]) => q.addColorStop(p,`rgba(150,165,220,${a})`));
+      g.fillStyle = q; g.fillRect(-S*1.05,-S*1.05,S*2.1,S*2.1);
+    }
+    for (let i=1;i<34;i++){ g.strokeStyle = i%2 ? '#ffffff05' : '#0000001f'; g.lineWidth = S*.012; g.beginPath(); g.arc(0,0,S*i*.03,0,TAU); g.stroke(); }
+    const e = g.createRadialGradient(0,0,S*.72,0,0,S*1.02); e.addColorStop(0,'#00000000'); e.addColorStop(1,'#00000073');
+    g.fillStyle = e; g.fillRect(-S*1.05,-S*1.05,S*2.1,S*2.1);
+  });
+  art.ball = ballSprite(S*BALL*1.12,'#e0569c','#ff8fc6','#ffe0f0');
+  art.ink = new Map();
+  for (const c of Object.values(INK)) art.ink.set(c, {bead:null, lit:null});
+}
+function beadArt(ink){
+  const a = art.ink.get(ink);
+  if (!a.bead){ a.bead = ballSprite(S*BEAD, ink.deep, ink.base, ink.light); a.lit = ballSprite(S*BEAD, ink.base, ink.lit, '#ffffff', ink.lit); }
+  return a;
+}
+
+// ---------- levels ----------
+// One number per circle: its gap's angle in degrees, plus 1000 for a medium gap or 2000 for a narrow one. Each level was
+// searched by trying every spot in the first gear, so it can always be won, and fewer spots win as the levels go up.
+const GAPS = [
+  [229],
+  [207,1011.86],
+  [270,45.63,133.63],
+  [1355,194.25,342.07,244.51],
+  [1340,88.03,356.38,275.91,37.8],
+  [1042,170.7,1089.85,1342.09,69.64,1142.21],
+  [1068,37.62,331.69,38.03,290.95,350.6,83.92],
+  [1133,167.14,302.16,320.1,267.32,164.33,2082.85,297.86],
+  [156,1152.56,289.87,316.31,4.79,1198.05,1082.37,1280.27,1178.07],
+  [1200,23.07,347.62,102.16,1215.32,57.17,1087.55,2168.43,1031.65,2144.49],
+  [262,1006.85,66.91,22.89,54.04,1152.78,1345.91,307.66,1164.96,2114.69,345.99],
+  [2076,39.02,72.04,0.56,242.1,1176.84,1216.7,128.61,1037.44,1101.95,136.24,46.38],
+  [1332,208.53,15.74,1263.36,171.43,1048.91,1135.13,1210.47,147.42,178,283.29,327.79,69.98],
+  [16,1213.68,347.36,1047.43,1249.05,1189.83,1032.11,1058.46,96.19,310.31,1248.29,152.3,218.81,1266.98],
+  [2079,1027.45,41.23,297.06,221.54,103.83,47.59,257.88,172.12,283.1,139.49,257.77,340.77,96.3,176.67],
+  [1141,357.44,1038.53,227.17,1313.61,185.91,1123.41,357.45,223.75,56.8,143.73,34.02,282.9,15.21,1262.25,343.22],
+  [1222,129.84,70.22,319.65,1171.61,1071.97,1101.6,2020.2,2069.82,354.21,1192.6,1300.63,149.57,71.18,190.2,226.88,1301.97],
+  [1192,1144.28,1021.03,39.27,348.02,187.96,1335.44,1347.57,1099.08,1155.5,210.38,1328.57,157.74,203.02,81.92,26.73,94.18,223.54],
+  [1274,52.9,1121.72,1217.4,58.87,205.39,1027.72,1107.23,1163.9,283.07,111.02,2255.15,74.16,1339.61,1019.64,105.3,147.81,1221.15,1300.82],
+  [280,154.59,2096.39,1348.35,1291.19,1324.53,1014.27,2231.92,1129.53,1317.67,1236.67,1093.96,2159.05,1254.73,57.66,132.27,215.77,333.08,1062.05,1001.05],
+  [2,153.2,51.41,1137.66,1261.29,1291.66,321.91,1340.7,2273.87,1293.91,1209.24,1038.53,2295.16,1012.11,1100.07,300.39,324.64,95.38,157.27,237.65,318.15],
+  [8,154.89,1052.24,78,1013.2,120.19,1001.09,2198.27,254.02,15.55,1106.13,323.63,1019.28,115.72,1184.83,1.71,51.65,315.57,183.88,1105.89,310.69,218.23],
+  [1052,1020.04,1110.2,1356.84,41.44,2105.98,1056.49,1307.48,1329.19,2094.99,193.99,56.04,2256.9,10.23,121.54,202.61,92.08,142.63,1050.97,1118.66,218.47,1265.24,1308.68],
+  [2133,182.44,1011.04,103.01,1338.91,2079.37,1308.48,1200.62,1235.39,135.78,1193.38,1121,1224.51,99.58,1194.43,1271.99,342.93,1220.26,315.92,1069.42,278.29,356.91,25.44,54.97],
+  [141,1170.34,111.88,336.76,168.15,1290.63,1181.54,322.57,1210.03,1126.45,1170.48,183.18,2075.21,1161.97,1260.36,12.3,55.21,1112.36,239.48,1265.95,1021.08,1113.52,153.2,97.35,200.25],
+  [258,1059.98,1171.79,1013.85,93.97,1305.67,1026.22,1230.41,1246,1033.49,1202.54,2095.81,2143.04,2243.05,1343.74,41.55,1144.39,264.05,330.93,1060.02,1142.6,1218.9,247.9,346.3,1035.27,117.93],
+  [241,1127.46,8.26,1299.01,130.8,1174.48,1075.72,1109.46,125.46,2208.8,34.57,2125.35,1346.1,2278.95,1122.39,1190.76,263.1,1293.62,1229.25,1267.81,327.25,1173.36,46.17,346.21,1102.73,147.95,237.77],
+  [1273,55.8,1286.33,1030.73,1063.36,2130.66,1347.06,2010.45,2096.07,1292.5,1022.34,1036.09,351.22,239.49,1089.94,1183.35,1199.76,79.33,247.32,306.48,1059.6,1154.17,18.92,1128.58,6.69,69.57,187.63,1267],
+  [31,1206.29,50.82,1087.09,1102.57,2159.84,199.89,1250.27,1186.7,2226.67,2065.56,31.1,1204.4,1073.95,1143.88,2353.49,26.47,1114.61,172.18,1222.28,312.39,11.94,259.24,129.99,1213.77,2098.78,242.73,339.16,58.76],
+  [1,266.1,56.22,1303.89,1183.94,1269.22,217.56,2313.58,2174.52,2230.57,2272.38,2148.72,7.29,1212.11,2070.24,1142.55,1346.7,1020.54,156.39,350.87,1083.92,150.27,220.72,96.93,133.3,199.04,296.39,334.98,60.87,107.99],
+];
+
+// ---------- state ----------
+let level = 1, best = 1, w = newWorld(), rings = [], ball = null, mode = 'idle', since = 0;     // w is the machine, rings are all drawn rings
+const TRAIL = 20;
+let hold = null;                // the ball's ghost, for keyboard players
+let beat = 0, clock = 0, camX = 0, camY = 0, roll = null, trail = [], bits = [], shake = 0, punch = 0;
+try { best = Math.min(LEVELS, Math.max(1, +localStorage.getItem('gear-drop-best')||1)); level = Math.min(best, Math.max(1, +localStorage.getItem('gear-drop-level')||best)); } catch {}
+const save = () => { try { localStorage.setItem('gear-drop-best', best); localStorage.setItem('gear-drop-level', level); } catch {} };
+window.claude?.hot?.snapshot?.(() => ({level, best}));
+
+const setMode = m => { mode = m; since = 0; };
+function hud(){
+  $('lvl').textContent = 'Level ' + level;
+  $('pips').innerHTML = Array.from({length:level}, (_,i) => `<i class="${i<w.at?'on':i===w.at?'now':''}"></i>`).join('');
+  const idle = mode === 'idle';
+  $('prev').hidden = !(idle && level > 1); $('next').hidden = !(idle && level < best);
+}
+function startLevel(n){
+  level = n; ball = null; trail = []; hold = null;
+  // the gears stand still until the tap, so nothing but the spot matters
+  Object.assign(w, {turn:0, spun:0, t:0, at:0, here:w.home, dest:null, ball:null, gaps:GAPS[level-1].map(v => [(v%1000)*Math.PI/180, GAP[v/1000|0]])});
+  openRing(w, -Math.PI/2); w.ring.i = 0; rings = [w.ring];
+  setMode('idle'); hud(); save();
+}
+const spot = (px, py) => clampDrop((px - W/2)/S + camX - w.home[0]*PITCH, (py - midY)/S + camY - w.home[1]*PITCH);
+function tap(px, py){
+  if (mode !== 'idle') return;                    // one tap a run, in the first gear
+  ball = w.ball = spot(px, py); trail = []; setMode('play'); hud();
+  pop(ball.x + w.home[0]*PITCH, ball.y + w.home[1]*PITCH, 6, ['#ff8fc6','#fff']);
+}
+function pop(x, y, n, cols, sp=2.4, life=.5){
+  if (calm) n = Math.ceil(n/3);
+  for (let i=0;i<n;i++){ const a = Math.random()*TAU, v = sp*(.35+Math.random()*.75); bits.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,t:0,life:life*(.6+Math.random()*.6),c:cols[i%cols.length],w:.012+Math.random()*.016}); }
+}
+
+function tick(dt){
+  clock += dt; since += dt;
+  const gx = w.here[0]*PITCH, gy = w.here[1]*PITCH, r = w.ring;
+  if (mode === 'play'){
+    const e = stepRun(w, dt);
+    if (e === 'hit' || e === 'burst'){
+      const d = Math.hypot(ball.x,ball.y), k = (d+BALL)/d;
+      pop(ball.x*k + gx, ball.y*k + gy, 6, ['#fff','#fff3a8'], 2, .28);
+      punch = 1; shake = Math.min(1, shake + .35);
+      if (e === 'burst'){
+        pop(ball.x+gx, ball.y+gy, 34, ['#ff8fc6','#ffd6ea','#e0569c'], 4, .7); shake = 1.6;
+        ball = null; setMode('dead');
+      }
+    } else if (e === 'out'){
+      const ink = inkOf(level, w.at);
+      pop(ball.x+gx, ball.y+gy, 14, [ink.lit, ink.light, '#fff'], 3, .5);
+      if (w.at + 1 === level){
+        setMode('won');
+        const all = level === LEVELS;
+        pop(gx, gy, all ? 160 : 60, [...PAIRS[Math.floor((level-1)/5)].flatMap(c => [INK[c].lit, INK[c].base]), '#ff8fc6', '#fff'], all ? 7 : 5, 1.1);
+      }
+    } else if (e === 'in'){ w.ring.i = w.at; rings.push(w.ring); punch = 1; hud(); }
+  } else {
+    if (mode !== 'idle') spinGears(w, ball ? 1 : 0, dt);      // slow to a stop before the next tap
+    if (mode === 'won'){
+      const dx = (w.dest[0]-w.here[0])*PITCH, dy = (w.dest[1]-w.here[1])*PITCH;
+      if (ball){
+        stepFly(ball, dx, dy, dt);
+        if (since > .9 || Math.hypot(ball.x-dx, ball.y-dy) < .12){ pop(ball.x+gx, ball.y+gy, 20, ['#ff8fc6','#fff'], 3); ball = null; since = 0; }
+      } else if (since > .6){
+        w.home = w.dest;
+        const next = level % LEVELS + 1; best = Math.max(best, next); startLevel(next);
+      }
+    } else if (mode === 'dead' && since > .5){
+      roll = {x:camX, y:camY, len: Math.max(.01, Math.min(.8, .14*Math.hypot(camX-w.home[0]*PITCH, camY-w.home[1]*PITCH)))}; setMode('roll');
+    } else if (mode === 'roll'){
+      const k = Math.min(1, since/roll.len), e = k*k*(3-2*k); camX = mix(roll.x, w.home[0]*PITCH, e); camY = mix(roll.y, w.home[1]*PITCH, e);
+      if (k >= 1) startLevel(level);
+    }
+  }
+  for (const k of rings){
+    const live = k === w.ring && mode !== 'won' && !w.dest;
+    if (k !== w.ring || mode !== 'play') stepBeads(k, dt);
+    k.grow = live ? Math.min(1, k.grow + dt*3.4) : Math.max(0, k.grow - dt*1.7);
+    if (mode === 'dead' && live) k.dead = Math.min(1, k.dead + dt*4);
+  }
+  rings = rings.filter(k => k === w.ring || k.grow > 0);
+  if (mode !== 'roll'){
+    const [x,y] = w.dest || w.here, k = Math.min(1, dt*7);
+    camX += (x*PITCH - camX)*k; camY += (y*PITCH - camY)*k;
+  }
+  if (ball && ++beat % 2 === 0){ trail.unshift({x:ball.x + w.here[0]*PITCH, y:ball.y + w.here[1]*PITCH}); if (trail.length > TRAIL) trail.pop(); }
+  for (const b of bits){ b.t += dt; b.vy += 5*dt; b.x += b.vx*dt; b.y += b.vy*dt; }
+  bits = bits.filter(b => b.t < b.life);
+  shake = Math.max(0, shake - dt*5); punch = Math.max(0, punch - dt*4);
+}
+
+// ---------- drawing ----------
+function drawGear(x, y, rot, dim){
+  stamp(cx, art.shadow, x, y + S*.07);
+  cx.save(); cx.translate(x,y); cx.rotate(rot); stamp(cx, art.teeth, 0, 0); cx.restore();
+  stamp(cx, art.face, x, y);
+  if (dim){ cx.fillStyle = `rgba(40,42,74,${dim})`; cx.beginPath(); cx.arc(x,y,S*OUT,0,TAU); cx.fill(); }
+}
+function drawRing(r, ink, x, y, rot){
+  if (r.grow <= .01) return;
+  const w = TUBE*S*r.grow, a0 = r.slit + r.h + rot, a1 = r.slit - r.h + rot + TAU;
+  const arc = (dy, lw, style) => { cx.beginPath(); cx.arc(x, y+dy, S, a0, a1); cx.lineWidth = lw; cx.strokeStyle = style; cx.stroke(); };
+  cx.lineCap = 'round'; cx.globalAlpha = 1 - r.dead*.55;
+  arc(S*.028, w*1.15, '#00000080');
+  arc(0, w, ink.dark); arc(-w*.06, w*.84, ink.deep); arc(-w*.1, w*.62, ink.base); arc(-w*.24, w*.2, ink.light + '9c');
+  if (r.flash > 0){
+    const fa = r.flashA + rot, fx = x + Math.cos(fa)*S, fy = y + Math.sin(fa)*S;
+    const g = cx.createRadialGradient(fx,fy,0,fx,fy,S*.75);
+    g.addColorStop(0, ink.lit); g.addColorStop(.35, ink.lit + 'b0'); g.addColorStop(1, ink.lit + '00');
+    cx.globalAlpha = r.flash; arc(0, w*.92, g);
+    cx.globalCompositeOperation = 'lighter'; cx.globalAlpha = r.flash*.28;
+    const q = cx.createRadialGradient(fx,fy,0,fx,fy,S*.5); q.addColorStop(0, ink.base); q.addColorStop(1, ink.base+'00');
+    cx.fillStyle = q; cx.fillRect(fx-S*.5, fy-S*.5, S, S); cx.globalCompositeOperation = 'source-over';
+  }
+  const sp = beadArt(ink), span = TAU - 2*r.h, st = r.slit + r.h + rot;
+  for (const k of r.beads){
+    const a = st + k.u*span, bx = x + Math.cos(a)*S, by = y + Math.sin(a)*S, z = Math.max(0, k.grow*r.grow);
+    cx.globalAlpha = 1 - r.dead*.55; stamp(cx, sp.bead, bx, by, z);
+    if (k.lit > 0){ cx.globalAlpha = Math.min(1, k.lit*1.4)*(1-r.dead*.8); stamp(cx, sp.lit, bx, by, z); }
+  }
+  cx.globalAlpha = 1;
+}
+function draw(){
+  cx.setTransform(dpr,0,0,dpr,0,0);
+  const g = cx.createLinearGradient(0,0,W,H); g.addColorStop(0,'#565983'); g.addColorStop(.5,'#3c3e66'); g.addColorStop(1,'#2a2b4c');
+  cx.fillStyle = g; cx.fillRect(0,0,W,H);
+  if (!calm && shake > 0) cx.translate(Math.sin(clock*90)*shake*S*.012, Math.cos(clock*77)*shake*S*.012);
+  const X = x => W/2 + (x-camX)*S, Y = y => midY + (y-camY)*S;      // world to screen
+  const seen = ([x,y]) => Math.abs(X(x*PITCH)-W/2) < W/2+S*1.45 && Y(y*PITCH) > -S*1.45 && Y(y*PITCH) < H+S*1.45;
+  const nx = Math.ceil((W/2/S + 1.45)/PITCH), ny = Math.ceil((H/2/S + 1.6)/PITCH), mx = Math.round(camX/PITCH), my = Math.round(camY/PITCH);
+  for (let y=my-ny;y<=my+ny;y++) for (let x=mx-nx;x<=mx+nx;x++) if (seen([x,y]))
+    drawGear(X(x*PITCH), Y(y*PITCH), rotOf(w, [x,y]), .3*Math.min(1, Math.hypot(x*PITCH-camX, y*PITCH-camY)/PITCH));
+
+  // bounces left, set into the middle of the gear
+  const r = w.ring;
+  if (r && r.grow > .02 && mode !== 'roll'){
+    const ink = inkOf(level, w.at), low = r.left <= 1, big = 1 + punch*punch*.16;
+    cx.save(); cx.translate(X(w.here[0]*PITCH), Y(w.here[1]*PITCH) + S*.03); cx.scale(big,big);
+    cx.font = `700 ${S*.56}px Saira, system-ui, sans-serif`; cx.textAlign = 'center'; cx.textBaseline = 'middle';
+    cx.globalAlpha = r.grow*(low ? .85 : mix(.42,.8,punch)) * (mode === 'won' ? .4 : 1);
+    cx.fillStyle = low ? '#ff6f7d' : ink.light; cx.fillText(Math.max(0, r.left), 0, 0); cx.restore();
+  }
+  for (const k of rings) if (seen(k.cell)) drawRing(k, inkOf(level,k.i), X(k.cell[0]*PITCH), Y(k.cell[1]*PITCH), rotOf(w, k.cell));
+
+  if (hold && mode === 'idle'){
+    const p = spot(hold.x, hold.y); cx.globalAlpha = .6; stamp(cx, art.ball, X(p.x + w.home[0]*PITCH), Y(p.y + w.home[1]*PITCH)); cx.globalAlpha = 1;
+  }
+  if (ball){
+    for (let i=trail.length-1;i>0;i--){
+      const k = 1 - i/TRAIL; cx.globalAlpha = k*k*.75; cx.fillStyle = i%2 ? '#ff9fd0' : '#ffc4e1';
+      cx.beginPath(); cx.arc(X(trail[i].x), Y(trail[i].y), S*BALL*(.2 + k*.62), 0, TAU); cx.fill();
+    }
+    cx.globalAlpha = 1; stamp(cx, art.ball, X(ball.x + w.here[0]*PITCH), Y(ball.y + w.here[1]*PITCH));
+  }
+  cx.lineCap = 'round';
+  for (const b of bits){
+    const k = 1 - b.t/b.life, x = X(b.x), y = Y(b.y);
+    cx.globalAlpha = Math.min(1,k*1.6); cx.strokeStyle = b.c; cx.lineWidth = b.w*S*2;
+    cx.beginPath(); cx.moveTo(x,y); cx.lineTo(x - b.vx*S*.025*k, y - b.vy*S*.025*k); cx.stroke();
+  }
+  cx.globalAlpha = 1;
+}
+
+// ---------- loop and input ----------
+const STEP = 1/240; let prevT = 0, acc = 0;
+function frame(now){
+  acc += Math.min(.05, (now - prevT)/1000 || 0); prevT = now;
+  while (acc >= STEP){ tick(STEP); acc -= STEP; }
+  draw(); requestAnimationFrame(frame);
+}
+cv.addEventListener('pointerdown', e => { if (e.button) return; e.preventDefault(); tap(e.clientX, e.clientY); });
+cv.addEventListener('touchstart', e => e.preventDefault(), {passive:false});
+cv.addEventListener('contextmenu', e => e.preventDefault());
+addEventListener('keydown', e => {
+  if (e.target.closest?.('button')) return;
+  const way = {ArrowLeft:[-1,0], ArrowRight:[1,0], ArrowUp:[0,-1], ArrowDown:[0,1]}[e.code];
+  if (way){ e.preventDefault(); hold ||= {x:W/2, y:midY - S*.3}; hold.x += way[0]*S*.04; hold.y += way[1]*S*.04; }
+  else if (!e.repeat && (e.code === 'Space' || e.code === 'Enter')){ e.preventDefault(); const h = hold || {x:W/2, y:midY - S*.3}; hold = null; tap(h.x, h.y); }
+});
+const go = d => { if (mode === 'idle'){ startLevel(Math.min(best, Math.max(1, level+d))); cv.focus({preventScroll:true}); } };
+$('prev').onclick = () => go(-1); $('next').onclick = () => go(1);
+addEventListener('resize', resize);
+
+const start = d => {
+  if (d && d.level){ best = Math.min(LEVELS, Math.max(best, d.best||1)); level = Math.min(best, d.level); }
+  resize(); startLevel(level); requestAnimationFrame(frame);
+};
+window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
+}
+</script>
+</body>
+</html>
