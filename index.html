@@ -26,6 +26,82 @@ h1{margin:0;font-size:28px;line-height:1.1;font-weight:700}
 #pips i{flex:0 1 9px;max-width:9px;min-width:3px;aspect-ratio:1;border-radius:50%;border:1.5px solid #ffffff70;transition:background .25s,transform .25s}
 #pips i.on{background:#fff;border-color:#fff}
 #pips i.now{border-color:#ff8fc4;background:#ff8fc4;transform:scale(1.25)}
+
+/* The result card between levels: the red stars, podium and buttons from Cup Invader */
+.star-art{position:absolute;width:0;height:0;overflow:hidden;pointer-events:none}
+.stars{display:inline-flex;align-items:center;justify-content:center;gap:.05em;line-height:0}
+.stars svg{width:1em;height:1.01em;overflow:visible;filter:drop-shadow(0 .05em .045em #3622134d)}
+#win{position:fixed;width:min(410px,calc(100vw - 28px));max-width:none;max-height:calc(100dvh - 32px);padding:0;border:0;border-radius:34px;
+  overflow-x:hidden;overscroll-behavior:contain;scrollbar-width:thin;touch-action:pan-y;
+  background:#f9fbff;color:#1b2638;text-align:center;box-shadow:0 5px 0 #a6b7cc,0 22px 54px -12px #13233d60}
+#win::backdrop{background:#111e3579;backdrop-filter:blur(7px)}
+#podium{position:relative;isolation:isolate;overflow:hidden;padding:26px 0 36px;color:#f9fbff;
+  background:radial-gradient(ellipse at 50% 68%,#3e6299,#162943 80%)}
+#podium::before{content:"";position:absolute;inset:0;z-index:-1;
+  background:repeating-conic-gradient(from -8deg at 50% 92%,#d3eeff18 0deg 12deg,transparent 12deg 28deg);
+  -webkit-mask-image:radial-gradient(ellipse at 50% 74%,black,transparent 80%);mask-image:radial-gradient(ellipse at 50% 74%,black,transparent 80%)}
+#winLevel{display:flex;align-items:center;justify-content:center;gap:13px;
+  font-size:13px;line-height:1.25;font-weight:700;letter-spacing:.13em;color:#e6eefb;text-transform:uppercase}
+#winLevel::before,#winLevel::after{content:"";width:26px;height:1px;background:#dbeaff69}
+#badge{position:relative;display:grid;justify-items:center;margin-top:29px}
+.burst{position:absolute;width:100%;height:128%;top:-22%;pointer-events:none}
+#winStars{font-size:clamp(54px,min(19vw,14dvh),85px);gap:.063em}
+#winStars svg{transform:translateY(.035em) rotate(-12deg);filter:drop-shadow(0 .066em .05em #09173177)}
+#winStars svg:nth-child(2){font-size:1.22em;transform:translateY(-.125em);--lag:.11s}
+#winStars svg:nth-child(3){transform:translateY(.035em) rotate(12deg);--lag:.22s}
+#winStars .empty{filter:none}
+#sheet{padding:25px 7% 16px}
+#winTitle{margin:0;outline:0;font-size:clamp(28px,8vw,38px);line-height:1.08;letter-spacing:-.055em;text-wrap:balance}
+#total{display:flex;align-items:center;justify-content:center;gap:5px;margin:14px 0 22px;
+  font-size:16px;line-height:1.3;font-weight:700;letter-spacing:-.025em;font-variant-numeric:tabular-nums}
+#total .stars{font-size:18px}
+#actions{display:flex;align-items:center;gap:12px;margin-bottom:10px}
+#actions button{flex:1;min-width:0;height:48px;padding:0;border:0;border-radius:50px;cursor:pointer;touch-action:manipulation;
+  display:flex;align-items:center;justify-content:center;gap:8px;
+  font:inherit;font-size:16px;letter-spacing:-.025em;background:none;color:#495d76;transition:transform .16s,background-color .16s}
+#actions button:focus-visible{outline:2px solid #1b2638;outline-offset:4px}
+#actions svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+#actions #onward{flex:1.45;height:56px;gap:10px;font-size:19px;font-weight:700;background:#1e60e5;color:#fff;box-shadow:0 4px 0 #103fae,0 7px 14px #103fae30}
+#onward svg{width:21px;height:21px;stroke-width:2.5}
+@media(hover:hover){
+  #actions button:hover{transform:translateY(-2px);background:#e5edf7;color:#1b2638}
+  #actions #onward:hover{background:#2669ed;color:#fff}
+}
+#actions button:active{transform:scale(.93)}
+#actions #onward:active{transform:translateY(2px);box-shadow:0 2px 0 #103fae}
+@media(max-width:360px),(max-height:610px){
+  #win{border-radius:26px}
+  #podium{padding:18px 0 28px}
+  #winLevel{font-size:11px}
+  #badge{margin-top:22px}
+  #winStars{font-size:clamp(43px,min(19vw,12dvh),68px)}
+  #sheet{padding:18px 6% 10px}
+  #winTitle{font-size:clamp(24px,7.6vw,30px)}
+  #total{margin:10px 0 17px;font-size:14px}
+  #actions button{height:42px;font-size:15px}
+  #actions #onward{height:48px;font-size:17px}
+}
+@media(max-width:390px),(max-height:440px){
+  #actions{gap:6px}
+  #actions button{font-size:15px;gap:5px}
+  #actions #onward{font-size:16px;gap:4px}
+}
+@media(max-height:440px) and (min-width:500px){
+  #win[open]{width:min(610px,94vw);display:grid;grid-template-columns:43% 57%}
+  #podium{display:grid;align-content:center;padding:20px 0}
+  #sheet{align-self:center;padding:24px 6% 12px}
+  #winStars{font-size:min(10vw,57px)}
+  #winTitle{font-size:26px}
+  #total{margin-bottom:15px}
+}
+@media(prefers-reduced-motion:no-preference){
+  #win[open]{animation:present .26s cubic-bezier(.16,.86,.32,1.19)}
+  #win[open] #winStars svg:not(.empty){animation:award .45s cubic-bezier(.23,.84,.32,1.45) calc(.1s + var(--lag,0s)) backwards}
+  #win[open] .burst{animation:burst .65s ease-out}
+}
+@keyframes present{from{transform:translateY(16px) scale(.93)}}
+@keyframes award{from{opacity:0;scale:.32;rotate:-15deg}58%{opacity:1}}
+@keyframes burst{from{scale:.65;opacity:.3}}
 </style>
 </head>
 <body>
@@ -36,6 +112,55 @@ h1{margin:0;font-size:28px;line-height:1.1;font-weight:700}
   <button id="next" aria-label="Next level" hidden><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
   <div id="pips" aria-hidden="true"></div>
 </header>
+
+<svg class="star-art" width="0" height="0" aria-hidden="true" focusable="false">
+  <defs>
+    <path id="star-outline" d="M44 7Q50-4 56 7L68 31 94 35Q104 37 97 45L78 64 82 89Q83 100 73 95L50 83 27 95Q17 100 18 89L22 64 3 45Q-4 37 6 35L32 31Z"/>
+    <linearGradient id="ruby" x2=".18" y2="1">
+      <stop stop-color="#ffb183"/><stop offset=".43" stop-color="#ff4a38"/><stop offset="1" stop-color="#d71120"/>
+    </linearGradient>
+    <g id="cut" fill="#fff">
+      <path opacity=".2" d="M50 6V53L32 32ZM5 40 50 53 22 64ZM22 91 50 53V83ZM78 91 50 53 78 64ZM95 40 50 53 68 31Z"/>
+      <path opacity=".16" fill="#a92d09" d="M50 53 68 31 50 6ZM50 53 22 64 22 91ZM50 53 50 83 78 91Z"/>
+      <path d="M12 41 31 38Q36 37 38 33L46 16" stroke="#fff" stroke-width="4.4" fill="none" opacity=".88"/>
+      <path d="m72 38 9 1.6M25 84l1.5-10" stroke="#fff" stroke-width="2.6" opacity=".6"/>
+      <ellipse cx="48" cy="11" rx="1.9" ry="2.4" opacity=".92"/>
+    </g>
+    <g id="star-red" stroke="none">
+      <use href="#star-outline" y="4" fill="#a0141c"/>
+      <use href="#star-outline" fill="#ff9371"/>
+      <use href="#star-outline" transform="translate(2.5 3.7) scale(.95)" fill="url(#ruby)"/>
+      <use href="#cut"/>
+    </g>
+    <g id="star-empty">
+      <use href="#star-outline" y="3" fill="#819ec7" stroke="none"/>
+      <use href="#star-outline" fill="#253d5d" stroke="#122743" stroke-width="2"/>
+      <path fill="#fff" opacity=".05" stroke="none" d="M50 6V53L32 32ZM5 40 50 53 22 64ZM22 91 50 53V83ZM78 91 50 53 78 64ZM95 40 50 53 68 31Z"/>
+    </g>
+  </defs>
+</svg>
+<dialog id="win" aria-labelledby="winTitle">
+  <div id="podium">
+    <div id="winLevel"></div>
+    <div id="badge">
+      <svg class="burst" aria-hidden="true" viewBox="0 0 370 130">
+        <path fill="#ffce43" d="M51 59q2 11 10 12-9 2-10 12-2-10-11-12 10-1 11-12M267 10q1 8 9 9-8 1-9 10-2-9-9-10 7-1 9-9M321 101l9-5 3 5-10 5zM111 23l4-8 4 2-4 8z"/>
+        <path fill="#4d94ff" d="M62 29l5-3 7 10-5 3zM311 44l11-6 3 5-11 6zM106 116l9-6 3 4-9 6zM250 115l4-9 5 2-4 9z"/>
+        <path fill="#fcfeff" d="M279 74q1 7 8 8-7 1-8 9-1-8-8-9 7-1 8-8M82 7q2 6 8 7-6 1-8 8-1-7-8-8 7-1 8-7M77 95l9 3-2 5-8-4zM112 44q2 10 11 11-9 2-11 12-2-10-10-12 9-1 10-11"/>
+        <g fill="#9cd7ff"><circle cx="321" cy="73" r="3"/><circle cx="246" cy="31" r="2.5"/><circle cx="34" cy="35" r="2.6"/></g>
+      </svg>
+      <div id="winStars" class="stars" role="img"></div>
+    </div>
+  </div>
+  <div id="sheet">
+    <h2 id="winTitle" tabindex="-1" autofocus></h2>
+    <div id="total" role="img"></div>
+    <div id="actions">
+      <button id="again"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10a8.3 8.3 0 1 1 1 7M4 4v6h6"/></svg>Replay</button>
+      <button id="onward"><span id="onwardLabel">Next level</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button>
+    </div>
+  </div>
+</dialog>
 
 <script>
 {
@@ -280,10 +405,14 @@ const GAPS = [
 let level = 1, best = 1, w = newWorld(), rings = [], ball = null, mode = 'idle', since = 0;     // w is the machine, rings are all drawn rings
 const TRAIL = 20;
 let hold = null;                // the ball's ghost, for keyboard players
+let stars = Array(LEVELS).fill(0), earned = 0;       // the most red stars won on each level, and those from the run just finished
 let beat = 0, clock = 0, camX = 0, camY = 0, roll = null, trail = [], bits = [], shake = 0, punch = 0;
-try { best = Math.min(LEVELS, Math.max(1, +localStorage.getItem('gear-drop-best')||1)); level = Math.min(best, Math.max(1, +localStorage.getItem('gear-drop-level')||best)); } catch {}
-const save = () => { try { localStorage.setItem('gear-drop-best', best); localStorage.setItem('gear-drop-level', level); } catch {} };
-window.claude?.hot?.snapshot?.(() => ({level, best}));
+try { best = Math.min(LEVELS, Math.max(1, +localStorage.getItem('gear-drop-best')||1)); level = Math.min(best, Math.max(1, +localStorage.getItem('gear-drop-level')||best));
+  const kept = JSON.parse(localStorage.getItem('gear-drop-stars'));
+  stars = stars.map((_,i) => kept ? Math.min(3, kept[i]|0) : i < best-1 ? 3 : 0);      // a save from before the stars: every level below best was won
+} catch {}
+const save = () => { try { localStorage.setItem('gear-drop-best', best); localStorage.setItem('gear-drop-level', level); localStorage.setItem('gear-drop-stars', JSON.stringify(stars)); } catch {} };
+window.claude?.hot?.snapshot?.(() => ({level, best, stars}));
 
 const setMode = m => { mode = m; since = 0; };
 function hud(){
@@ -301,10 +430,35 @@ function startLevel(n){
 }
 const spot = (px, py) => clampDrop((px - W/2)/S + camX - w.home[0]*PITCH, (py - midY)/S + camY - w.home[1]*PITCH);
 function tap(px, py){
-  if (mode !== 'idle') return;                    // one tap a run, in the first gear
+  if (mode !== 'idle' || since < 0) return;       // one tap a run, in the first gear
   ball = w.ball = spot(px, py); trail = []; setMode('play'); hud();
   pop(ball.x + w.home[0]*PITCH, ball.y + w.home[1]*PITCH, 6, ['#ff8fc6','#fff']);
 }
+
+// ---------- red stars: the card between levels ----------
+const rate = () => 3;                             // red stars for a win, 1 to 3. No rules yet, so every win earns all three
+const following = () => level % LEVELS + 1;       // the last level leads back to the first
+const starRow = (n, slots) => Array.from({length:slots}, (_,i) => { const k = i < n ? 'red' : 'empty'; return `<svg class="${k}" viewBox="0 0 100 101" aria-hidden="true"><use href="#star-${k}"/></svg>`; }).join('');
+function win(){
+  setMode('won'); earned = rate();
+  stars[level-1] = Math.max(stars[level-1], earned); best = Math.max(best, following()); save();
+}
+function showCard(){
+  const sum = stars.reduce((a,b) => a+b, 0), all = LEVELS*3, last = level === LEVELS;
+  $('winLevel').textContent = 'Level ' + level;
+  $('winStars').innerHTML = starRow(earned, 3); $('winStars').setAttribute('aria-label', `${earned} red star${earned === 1 ? '' : 's'}`);
+  $('winTitle').textContent = last ? 'All levels complete!' : earned === 3 ? 'Perfect!' : 'Level complete!';
+  $('total').innerHTML = `<span class="stars">${starRow(1, 1)}</span>${sum} / ${all}`; $('total').setAttribute('aria-label', `${sum} of ${all} red stars`);
+  $('onwardLabel').textContent = last ? 'Level 1' : 'Next level';
+  $('win').showModal();
+}
+function leaveCard(n){
+  $('win').close(); w.home = w.dest; startLevel(n);
+  since = -.35;                                   // the second half of a double tap on the button must not drop the ball
+}
+$('again').onclick = () => leaveCard(level);
+$('onward').onclick = () => leaveCard(following());
+$('win').addEventListener('close', () => { if (mode === 'won') leaveCard(following()); });      // Escape or the back gesture
 function pop(x, y, n, cols, sp=2.4, life=.5){
   if (calm) n = Math.ceil(n/3);
   for (let i=0;i<n;i++){ const a = Math.random()*TAU, v = sp*(.35+Math.random()*.75); bits.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,t:0,life:life*(.6+Math.random()*.6),c:cols[i%cols.length],w:.012+Math.random()*.016}); }
@@ -327,7 +481,7 @@ function tick(dt){
       const ink = inkOf(level, w.at);
       pop(ball.x+gx, ball.y+gy, 14, [ink.lit, ink.light, '#fff'], 3, .5);
       if (w.at + 1 === level){
-        setMode('won');
+        win();
         const all = level === LEVELS;
         pop(gx, gy, all ? 160 : 60, [...PAIRS[Math.floor((level-1)/5)].flatMap(c => [INK[c].lit, INK[c].base]), '#ff8fc6', '#fff'], all ? 7 : 5, 1.1);
       }
@@ -339,10 +493,7 @@ function tick(dt){
       if (ball){
         stepFly(ball, dx, dy, dt);
         if (since > .9 || Math.hypot(ball.x-dx, ball.y-dy) < .12){ pop(ball.x+gx, ball.y+gy, 20, ['#ff8fc6','#fff'], 3); ball = null; since = 0; }
-      } else if (since > .6){
-        w.home = w.dest;
-        const next = level % LEVELS + 1; best = Math.max(best, next); startLevel(next);
-      }
+      } else if (since > .3 && !$('win').open) showCard();
     } else if (mode === 'dead' && since > .5){
       roll = {x:camX, y:camY, len: Math.max(.01, Math.min(.8, .14*Math.hypot(camX-w.home[0]*PITCH, camY-w.home[1]*PITCH)))}; setMode('roll');
     } else if (mode === 'roll'){
@@ -451,6 +602,7 @@ cv.addEventListener('touchstart', e => e.preventDefault(), {passive:false});
 cv.addEventListener('contextmenu', e => e.preventDefault());
 addEventListener('keydown', e => {
   if (e.target.closest?.('button')) return;
+  if ($('win').open){ if (!e.repeat && (e.code === 'Space' || e.code === 'Enter')){ e.preventDefault(); $('onward').click(); } return; }
   const way = {ArrowLeft:[-1,0], ArrowRight:[1,0], ArrowUp:[0,-1], ArrowDown:[0,1]}[e.code];
   if (way){ e.preventDefault(); hold ||= {x:W/2, y:midY - S*.3}; hold.x += way[0]*S*.04; hold.y += way[1]*S*.04; }
   else if (!e.repeat && (e.code === 'Space' || e.code === 'Enter')){ e.preventDefault(); const h = hold || {x:W/2, y:midY - S*.3}; hold = null; tap(h.x, h.y); }
@@ -460,7 +612,7 @@ $('prev').onclick = () => go(-1); $('next').onclick = () => go(1);
 addEventListener('resize', resize);
 
 const start = d => {
-  if (d && d.level){ best = Math.min(LEVELS, Math.max(best, d.best||1)); level = Math.min(best, d.level); }
+  if (d && d.level){ best = Math.min(LEVELS, Math.max(best, d.best||1)); level = Math.min(best, d.level); stars = d.stars || stars; }
   resize(); startLevel(level); requestAnimationFrame(frame);
 };
 window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
