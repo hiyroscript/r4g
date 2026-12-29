@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Gear drop</title>
-<meta name="claude:search" content="Gear drop, a one-tap physics game with 30 levels. Tap once inside the first turning gear to place a pink ball, then watch it bounce through the gap in every ring down the chain. Five bounces per circle or the ball bursts, and the first position decides the whole run. Each level adds one more circle. Dark meshed gears, glossy blue and orange rings. Also like: bouncing ball escape, ring escape, chain reaction, hypercasual arcade game.">
+<meta name="claude:search" content="Gear drop, a one-tap physics game with 30 levels. Tap once inside the first turning gear to place a pink ball, then watch it bounce through the gap in every ring down the chain. Escape the first gear within five bounces or the ball bursts, and the first position decides the whole run. Each level adds one more circle. Dark meshed gears, glossy blue and orange rings. Also like: bouncing ball escape, ring escape, chain reaction, hypercasual arcade game.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira:wght@500;700&display=swap">
 <style>
@@ -48,7 +48,7 @@ const BEAD = .19;       // bead radius
 const SPEED = 3.25;     // the ball never speeds up or slows down (measured from the video)
 const SPIN = .785;      // gear speed, radians a second (the video's gears turn 45 degrees a second)
 const GAP = [.55, .45, .36];     // half the width of a wide, medium and narrow gap, in radians. Gaps never change size
-const HITS = 5;         // bounces allowed in each circle; the next touch bursts the ball
+const HITS = 5;         // bounces allowed in the first circle; the next touch bursts the ball. In later circles it refills instead
 const PITCH = 2.17;     // distance between gear centres
 const SQUARE = .35;     // bounces are a true mirror; this only stops the ball sliding along the wall
 const TEETH = 60;
@@ -154,7 +154,11 @@ function stepRun(w, dt){
   }
   const e = stepBall(b, w.ring, rotOf(w, w.here), w.t, dt);
   if (e === 'out'){ const [x,y] = nextCell(b); w.dest = [w.here[0]+x, w.here[1]+y]; }
-  return e === 'hit' && w.ring.left < 0 ? 'burst' : e;
+  if (e === 'hit' && w.ring.left < 0){
+    if (w.at === 0) return 'burst';
+    w.ring.left = HITS;                                        // past the first circle the ball never bursts
+  }
+  return e;
 }
 //SIM-END
 
@@ -238,7 +242,7 @@ function beadArt(ink){
 
 // ---------- levels ----------
 // One number per circle: its gap's angle in degrees, plus 1000 for a medium gap or 2000 for a narrow one. Each level was
-// searched by trying every spot in the first gear, so it can always be won, and fewer spots win as the levels go up.
+// searched by trying every spot in the first gear, so it can always be won. Any spot that escapes the first gear wins.
 const GAPS = [
   [229],
   [207,1011.86],
@@ -405,10 +409,10 @@ function draw(){
   for (let y=my-ny;y<=my+ny;y++) for (let x=mx-nx;x<=mx+nx;x++) if (seen([x,y]))
     drawGear(X(x*PITCH), Y(y*PITCH), rotOf(w, [x,y]), .3*Math.min(1, Math.hypot(x*PITCH-camX, y*PITCH-camY)/PITCH));
 
-  // bounces left, set into the middle of the gear
+  // bounces left, set into the middle of the gear. Red warns of a burst, so only in the first one
   const r = w.ring;
   if (r && r.grow > .02 && mode !== 'roll'){
-    const ink = inkOf(level, w.at), low = r.left <= 1, big = 1 + punch*punch*.16;
+    const ink = inkOf(level, w.at), low = w.at === 0 && r.left <= 1, big = 1 + punch*punch*.16;
     cx.save(); cx.translate(X(w.here[0]*PITCH), Y(w.here[1]*PITCH) + S*.03); cx.scale(big,big);
     cx.font = `700 ${S*.56}px Saira, system-ui, sans-serif`; cx.textAlign = 'center'; cx.textBaseline = 'middle';
     cx.globalAlpha = r.grow*(low ? .85 : mix(.42,.8,punch)) * (mode === 'won' ? .4 : 1);
